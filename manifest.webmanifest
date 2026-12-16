@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "頁流",
+  "short_name": "頁流",
+  "lang": "zh-Hant",
+  "description": "把電子書拆成可滑動的閱讀串。本機儲存，備份可放到 iCloud 雲碟。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f0ea",
+  "theme_color": "#f3f0ea",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

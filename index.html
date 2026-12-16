@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f3f0ea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="頁流">
+    <title>頁流 · 把電子書變成可滑動的閱讀串</title>
+    <meta name="description" content="本機 PWA。匯入 EPUB、PDF、TXT，拆成段落閱讀。進度與筆記可備份到 iCloud 雲碟。">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/css/app.css">
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail" aria-label="主導覽">
+        <button class="brand" data-nav="home" title="頁流" aria-label="頁流">頁</button>
+        <button data-nav="home" data-tab="mix" aria-label="首頁" title="首頁">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-7H10v7H5a1 1 0 0 1-1-1z"/></svg>
+        </button>
+        <button data-nav="search" aria-label="搜尋" title="搜尋">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button data-nav="import" aria-label="匯入書籍" title="匯入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+        <button data-nav="shelf" aria-label="書架" title="書架">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v11H4z"/></svg>
+        </button>
+        <div class="grow"></div>
+        <button data-nav="more" aria-label="更多" title="更多">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
+        </button>
+      </aside>
+
+      <main class="main">
+        <div class="top">
+          <div class="tabs">
+            <button data-tab="mix" class="on">為你推薦</button>
+            <button data-tab="follow">已關注</button>
+            <button data-tab="seq">依序讀</button>
+            <button class="refresh" data-act="reshuffle" aria-label="換一批" title="換一批">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>
+            </button>
+          </div>
+          <div id="seq-book" class="seq-book" hidden></div>
+          <button id="search-chip" class="seq-book" hidden data-act="clear-search"></button>
+        </div>
+        <div id="install-hint" class="install-hint" hidden>
+          在 <strong>Safari</strong> 點底部分享，選「加入主畫面」。加完之後資料比較不容易被 iOS 清掉。進度請再用選單備份到 iCloud。
+        </div>
+        <div id="feed" class="feed"></div>
+        <div id="sent" class="sent"></div>
+      </main>
+    </div>
+
+    <nav class="tabbar" aria-label="手機導覽">
+      <button data-nav="home" data-tab="mix" aria-label="首頁">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-7H10v7H5a1 1 0 0 1-1-1z"/></svg>
+      </button>
+      <button data-nav="search" aria-label="搜尋">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="plus" data-nav="import" aria-label="匯入書籍">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </button>
+      <button data-nav="shelf" aria-label="書架">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v11H4z"/></svg>
+      </button>
+      <button data-nav="more" aria-label="更多">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
+      </button>
+    </nav>
+
+    <input id="file-input" class="hidden-file" type="file" accept=".epub,.txt,.pdf,application/epub+zip,text/plain,application/pdf" multiple>
+    <input id="restore-input" class="hidden-file" type="file" accept="application/json,.json">
+
+    <dialog id="sheet-more" class="sheet">
+      <div class="menu-head">頁流 <button class="ghost" value="close" formmethod="dialog" onclick="this.closest('dialog').close()">×</button></div>
+      <div class="user-row">
+        <div class="avatar">本</div>
+        <div>
+          <div>本機書庫</div>
+          <div class="muted">書與進度存在這台裝置</div>
+        </div>
+      </div>
+      <div class="menu-list">
+        <button data-act="backup">備份到 iCloud</button>
+        <button data-act="restore">從檔案還原</button>
+        <button data-act="icloud-help">iCloud 怎麼用</button>
+        <button data-act="install-help">加到 iPhone 主畫面</button>
+        <button data-act="saves">我的收藏</button>
+        <button data-act="notes">讀書筆記</button>
+      </div>
+      <div class="font-row">
+        <span>正文字級</span>
+        <span>
+          <button data-act="font-dec" aria-label="縮小">A−</button>
+          <button data-act="font-inc" aria-label="放大">A＋</button>
+        </span>
+      </div>
+      <p id="backup-meta" class="menu-meta"></p>
+      <p id="backup-busy" class="menu-meta" hidden>正在打包備份…</p>
+    </dialog>
+
+    <dialog id="sheet-shelf" class="sheet">
+      <div class="sheet-head">書架 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div id="shelf-list" class="sheet-body"></div>
+    </dialog>
+
+    <dialog id="sheet-search" class="sheet">
+      <div class="sheet-head">搜尋 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <form id="search-form" class="sheet-body">
+        <div class="search-row">
+          <input id="search-input" type="search" placeholder="書名、章節、正文" enterkeyhint="search">
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="sheet-saves" class="sheet">
+      <div class="sheet-head">收藏 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div id="saves-list" class="sheet-body feed-like"></div>
+    </dialog>
+
+    <dialog id="sheet-notes" class="sheet">
+      <div class="sheet-head">筆記 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div id="notes-list" class="sheet-body"></div>
+    </dialog>
+
+    <dialog id="sheet-thread" class="sheet">
+      <div class="sheet-head"><span id="thread-title">串文</span> <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div id="thread-feed" class="sheet-body feed-like"></div>
+    </dialog>
+
+    <dialog id="sheet-note">
+      <form id="note-form" class="sheet-body">
+        <div class="sheet-head">筆記 <button class="ghost" type="button" onclick="this.closest('dialog').close()">×</button></div>
+        <textarea id="note-text" rows="6" placeholder="寫在這一段旁邊"></textarea>
+        <button class="primary" type="submit">儲存</button>
+      </form>
+    </dialog>
+
+    <dialog id="sheet-progress">
+      <div class="sheet-body">
+        <h3 id="progress-title">匯入中</h3>
+        <pre id="progress-log" class="progress-log"></pre>
+        <button id="progress-done" class="primary" data-act="close-progress" hidden>完成</button>
+      </div>
+    </dialog>
+
+    <dialog id="sheet-install" class="sheet">
+      <div class="sheet-head">加到主畫面 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div class="sheet-body help">
+        <ol>
+          <li>用 iPhone 的 Safari 打開這個網站。不要用 Chrome。</li>
+          <li>點底部分享（方塊加向上箭頭）。</li>
+          <li>選「加入主畫面」，再點右上角「加入」。</li>
+          <li>以後從主畫面的「頁流」圖示打開。</li>
+        </ol>
+        <p>加到主畫面後，網站資料會跟 Safari 分頁分開存。還是請定期備份。</p>
+      </div>
+    </dialog>
+
+    <dialog id="sheet-icloud" class="sheet">
+      <div class="sheet-head">iCloud 同步 <button class="ghost" onclick="this.closest('dialog').close()">×</button></div>
+      <div class="sheet-body help">
+        <p>PWA 不能在背景自動寫入 iCloud。頁流用兩層來接近同步：</p>
+        <p><strong>1. 書檔</strong>放在 iCloud 雲碟。匯入時從「檔案」選那些 EPUB / PDF / TXT。原檔仍在雲碟。</p>
+        <p><strong>2. 進度與筆記</strong>存在本機。要換機或怕被清掉時，點「備份到 iCloud」。</p>
+        <ol>
+          <li>點「備份到 iCloud」。</li>
+          <li>在分享選單選「儲存到檔案」。</li>
+          <li>位置選 iCloud 雲碟，建議建一個「頁流」資料夾。</li>
+          <li>換裝置時點「從檔案還原」，選 ye-liu-backup 開頭的 JSON。</li>
+        </ol>
+        <p>在 Mac 上下載備份檔時，把它丟進同一層 iCloud 雲碟即可。</p>
+      </div>
+    </dialog>
+
+    <div id="toast" hidden></div>
+  </body>
+</html>
