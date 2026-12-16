@@ -205,7 +205,7 @@ export async function dump() {
   const posts = await reqToPromise(s.getAll());
   return {
     version: 1,
-    app: "page-stream",
+    app: "pageflow",
     exportedAt: new Date().toISOString(),
     books,
     posts,
@@ -220,8 +220,8 @@ export async function dump() {
 }
 
 export async function loadDump(data, { replace = false } = {}) {
-  if (!data || data.app !== "page-stream") {
-    throw new Error("這不是頁流的備份檔");
+  if (!data || (data.app !== "pageflow" && data.app !== "page-stream")) {
+    throw new Error("這不是 Pageflow 的備份檔");
   }
   const db = await open();
   const tx = db.transaction(["books", "posts", "notes", "meta"], "readwrite");

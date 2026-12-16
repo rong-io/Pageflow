@@ -93,14 +93,28 @@ async function ensureAuthorAvatars() {
 }
 
 async function seedGuide() {
-  if (await db.getBook(GUIDE_ID)) return;
   const { book, posts } = guidePayload();
-  book.cover = generateCover(book.title, book.author);
-  await db.putBook(book);
-  await db.putPosts(posts);
-  const follows = new Set(await db.metaGet("follows", []));
-  follows.add(GUIDE_ID);
-  await db.metaSet("follows", [...follows]);
+  const existing = await db.getBook(GUIDE_ID);
+  if (!existing) {
+    book.cover = generateCover(book.title, book.author);
+    await db.putBook(book);
+    await db.putPosts(posts);
+    const follows = new Set(await db.metaGet("follows", []));
+    follows.add(GUIDE_ID);
+    await db.metaSet("follows", [...follows]);
+    return;
+  }
+  if (existing.title !== book.title || existing.author !== book.author) {
+    book.cover = generateCover(book.title, book.author);
+    await db.putBook({
+      ...existing,
+      title: book.title,
+      author: book.author,
+      cover: book.cover,
+      postCount: posts.length,
+    });
+    await db.putPosts(posts);
+  }
 }
 
 async function pickMix(limit = 40) {

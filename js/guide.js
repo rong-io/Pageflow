@@ -1,7 +1,7 @@
 const posts = [
   {
     chapter: "開始",
-    text: "頁流把 EPUB、PDF、TXT 拆成一段一段，做成可滑動的閱讀串。書檔只在你這台裝置解析，不經過我們的伺服器。這本說明會一直留在書架，可隨時刪。",
+    text: "Pageflow 把 EPUB、PDF、TXT 拆成一段一段，做成可滑動的閱讀串。書檔只在你這台裝置解析，不經過我們的伺服器。這本說明會一直留在書架，可隨時刪。",
   },
   {
     chapter: "裝到 iPhone",
@@ -21,11 +21,11 @@ const posts = [
   },
   {
     chapter: "備份到 iCloud",
-    text: "打開選單，點「備份到 iCloud」。iPhone 會跳出分享選單。選「儲存到檔案」，位置選 iCloud 雲碟裡的資料夾，例如「頁流」。換手機時用「從檔案還原」再選這份 JSON。",
+    text: "打開選單，點「備份到 iCloud」。iPhone 會跳出分享選單。選「儲存到檔案」，位置選 iCloud 雲碟裡的資料夾，例如 Pageflow。換手機時用「從檔案還原」再選這份 JSON。",
   },
   {
     chapter: "從檔案還原",
-    text: "選單裡的「從檔案還原」會打開檔案選擇器。選 iCloud 雲碟中的 ye-liu-backup-….json。還原會合併書架、進度、喜歡和筆記。書的正文在備份裡，不必再匯入同一本，除非你當時沒備份成功。",
+    text: "選單裡的「從檔案還原」會打開檔案選擇器。選 iCloud 雲碟中的 pageflow-backup-….json。舊檔 ye-liu-backup-….json 也可以。還原會合併書架、進度、喜歡和筆記。書的正文在備份裡，不必再匯入同一本，除非你當時沒備份成功。",
   },
   {
     chapter: "為什麼要加到主畫面",
@@ -47,8 +47,8 @@ export function guidePayload() {
   const now = Date.now();
   const book = {
     id: GUIDE_ID,
-    title: "頁流使用說明",
-    author: "頁流",
+    title: "How to use Pageflow",
+    author: "Pageflow",
     cover: "",
     format: "guide",
     fileName: "guide",

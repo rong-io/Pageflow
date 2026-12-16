@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "頁流",
-  "short_name": "頁流",
+  "name": "Pageflow",
+  "short_name": "Pageflow",
   "lang": "zh-Hant",
   "description": "把電子書拆成可滑動的閱讀串。本機儲存，備份可放到 iCloud 雲碟。",
   "start_url": "/",

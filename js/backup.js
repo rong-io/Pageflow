@@ -18,7 +18,7 @@ export function canShareFile(file) {
 }
 
 export function backupFileName() {
-  return `ye-liu-backup-${stamp()}.json`;
+  return `pageflow-backup-${stamp()}.json`;
 }
 
 export function toFile(data) {
@@ -34,7 +34,7 @@ export async function shareOrDownload(file) {
     await navigator.share({
       files: [file],
       title: file.name,
-      text: "頁流備份。在分享選單選「儲存到檔案」，再選 iCloud 雲碟。",
+      text: "Pageflow backup. In the share sheet, choose Save to Files, then iCloud Drive.",
     });
     return "share";
   }
@@ -57,6 +57,8 @@ export async function readBackupFile(file) {
   } catch {
     throw new Error("備份檔不是有效的 JSON");
   }
-  if (data.app !== "page-stream") throw new Error("這不是頁流的備份檔");
+  if (data.app !== "pageflow" && data.app !== "page-stream") {
+    throw new Error("這不是 Pageflow 的備份檔");
+  }
   return data;
 }

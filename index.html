@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#fafafa">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="頁流">
-    <title>頁流 · 把電子書變成可滑動的閱讀串</title>
+    <meta name="apple-mobile-web-app-title" content="Pageflow">
+    <title>Pageflow · Turn ebooks into a scrollable feed</title>
     <meta name="description" content="本機 PWA。匯入 EPUB、PDF、TXT，拆成段落閱讀。進度與筆記可備份到 iCloud 雲碟。">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/icon-192.png">
@@ -18,7 +18,7 @@
   <body>
     <div class="app" id="app">
       <aside class="sidebar">
-        <button class="brand" data-nav="home" aria-label="頁流" title="頁流"><span class="logo">頁</span></button>
+        <button class="brand" data-nav="home" aria-label="Pageflow" title="Pageflow"><span class="logo">P</span></button>
         <nav aria-label="主導覽">
           <button class="home selected" data-nav="home" aria-label="首頁" title="首頁" aria-current="page">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -67,7 +67,7 @@
         </div>
         <div class="timeline">
           <div class="composer" id="composer">
-            <button class="me" data-nav="likes" aria-label="我的閱讀">頁</button>
+            <button class="me" data-nav="likes" aria-label="我的閱讀">P</button>
             <button class="prompt" data-nav="import">今天想讀點什麼？</button>
             <button class="import" data-nav="import">匯入書籍</button>
           </div>
@@ -86,13 +86,13 @@
     <dialog id="sheet-more">
       <div class="dialog-body">
         <header>
-          <h2><span class="menu-mark">頁</span>頁流</h2>
+          <h2>Pageflow</h2>
           <button class="icon" onclick="this.closest('dialog').close()" aria-label="關閉">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </header>
         <div class="profile">
-          <div class="avatar">頁</div>
+          <div class="avatar">P</div>
           <div>
             <strong>本機訪客</strong>
             <small>書與進度存在這台裝置</small>
@@ -222,7 +222,7 @@
           <li>用 iPhone 的 Safari 打開這個網站。不要用 Chrome。</li>
           <li>點底部分享（方塊加向上箭頭）。</li>
           <li>選「加入主畫面」，再點右上角「加入」。</li>
-          <li>以後從主畫面的「頁流」圖示打開。</li>
+          <li>以後從主畫面的 Pageflow 圖示打開。</li>
         </ol>
       </div>
     </dialog>
@@ -235,13 +235,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </header>
-        <p>PWA 不能在背景自動寫入 iCloud。頁流用兩層來接近同步。</p>
+        <p>PWA 不能在背景自動寫入 iCloud。Pageflow 用兩層來接近同步。</p>
         <p>書檔放在 iCloud 雲碟，匯入時從「檔案」選。進度與筆記用「備份到 iCloud」存成 JSON。</p>
         <ol>
           <li>點「備份到 iCloud」。</li>
           <li>在分享選單選「儲存到檔案」。</li>
-          <li>位置選 iCloud 雲碟，建議建一個「頁流」資料夾。</li>
-          <li>換裝置時點「從檔案還原」，選 ye-liu-backup 開頭的 JSON。</li>
+          <li>位置選 iCloud 雲碟，建議建一個 Pageflow 資料夾。</li>
+          <li>換裝置時點「從檔案還原」，選 pageflow-backup 開頭的 JSON。舊的 ye-liu-backup 檔也可以還原。</li>
         </ol>
       </div>
     </dialog>
