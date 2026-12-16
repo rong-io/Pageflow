@@ -1,4 +1,4 @@
-const CACHE = "pageflow-v1";
+const CACHE = "pageflow-v5";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -9,8 +9,10 @@ const PRECACHE = [
   "/js/cover.js",
   "/js/backup.js",
   "/js/guide.js",
+  "/js/fonts.js",
   "/manifest.webmanifest",
   "/apple-touch-icon.png",
+  "/icons/favicon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
@@ -18,6 +20,8 @@ const PRECACHE = [
 const CDN_PREFIXES = [
   "https://esm.sh/",
   "https://cdn.jsdelivr.net/npm/pdfjs-dist@",
+  "https://cdn.jsdelivr.net/gh/justfont/open-huninn-font@",
+  "https://cdn.jsdelivr.net/gh/ButTaiwan/genyo-font@",
 ];
 
 self.addEventListener("install", (event) => {

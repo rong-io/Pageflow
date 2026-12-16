@@ -10,7 +10,8 @@
     <title>Pageflow · Turn ebooks into a scrollable feed</title>
     <meta name="description" content="本機 PWA。匯入 EPUB、PDF、TXT，拆成段落閱讀。進度與筆記可備份到 iCloud 雲碟。">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/icons/icon-192.png">
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="stylesheet" href="/css/app.css">
     <script type="module" src="/js/app.js"></script>
@@ -18,7 +19,9 @@
   <body>
     <div class="app" id="app">
       <aside class="sidebar">
-        <button class="brand" data-nav="home" aria-label="Pageflow" title="Pageflow"><span class="logo">P</span></button>
+        <button class="brand" data-nav="home" aria-label="Pageflow" title="Pageflow">
+          <svg class="logo" viewBox="0 -960 960 960" aria-hidden="true"><path d="M520-160v-80h160v-520H280v-80h400q33 0 56.5 23.5T760-760v520q0 33-23.5 56.5T680-160H520ZM160-560v-120h40v-80q0-34 22.5-57t57.5-23q9 0 19 2t23 6.5q13 4.5 30.5 11.5t41.5 18q21 9 44.5 21.5T511-745q22 11 35.5 31t13.5 43v511q0 45-36.5 69T449-87q-54-26-107-43t-82-25q-27-6-43.5-28T200-233v-47h-40v-120h40v-160h-40Zm320-112q-44-23-98-48.5T280-760v527q47 11 101.5 31.5T480-160v-512Zm-200-88v527-527Zm400 0v520-520Z"/></svg>
+        </button>
         <nav aria-label="主導覽">
           <button class="home selected" data-nav="home" aria-label="首頁" title="首頁" aria-current="page">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -67,7 +70,9 @@
         </div>
         <div class="timeline">
           <div class="composer" id="composer">
-            <button class="me" data-nav="likes" aria-label="我的閱讀">P</button>
+            <button class="me" data-nav="likes" aria-label="我的閱讀">
+              <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M520-160v-80h160v-520H280v-80h400q33 0 56.5 23.5T760-760v520q0 33-23.5 56.5T680-160H520ZM160-560v-120h40v-80q0-34 22.5-57t57.5-23q9 0 19 2t23 6.5q13 4.5 30.5 11.5t41.5 18q21 9 44.5 21.5T511-745q22 11 35.5 31t13.5 43v511q0 45-36.5 69T449-87q-54-26-107-43t-82-25q-27-6-43.5-28T200-233v-47h-40v-120h40v-160h-40Zm320-112q-44-23-98-48.5T280-760v527q47 11 101.5 31.5T480-160v-512Zm-200-88v527-527Zm400 0v520-520Z"/></svg>
+            </button>
             <button class="prompt" data-nav="import">今天想讀點什麼？</button>
             <button class="import" data-nav="import">匯入書籍</button>
           </div>
@@ -92,7 +97,9 @@
           </button>
         </header>
         <div class="profile">
-          <div class="avatar">P</div>
+          <div class="avatar">
+            <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M520-160v-80h160v-520H280v-80h400q33 0 56.5 23.5T760-760v520q0 33-23.5 56.5T680-160H520ZM160-560v-120h40v-80q0-34 22.5-57t57.5-23q9 0 19 2t23 6.5q13 4.5 30.5 11.5t41.5 18q21 9 44.5 21.5T511-745q22 11 35.5 31t13.5 43v511q0 45-36.5 69T449-87q-54-26-107-43t-82-25q-27-6-43.5-28T200-233v-47h-40v-120h40v-160h-40Zm320-112q-44-23-98-48.5T280-760v527q47 11 101.5 31.5T480-160v-512Zm-200-88v527-527Zm400 0v520-520Z"/></svg>
+          </div>
           <div>
             <strong>本機訪客</strong>
             <small>書與進度存在這台裝置</small>
@@ -173,6 +180,24 @@
             <button type="button" data-act="font-set" data-size="21">21</button>
           </div>
         </div>
+        <div class="setting faces">
+          <span>字體</span>
+          <div>
+            <button type="button" data-act="face-set" data-face="system">系統</button>
+            <button type="button" data-act="face-set" data-face="huninn">粉圓</button>
+            <button type="button" data-act="face-set" data-face="genyo">源樣</button>
+          </div>
+        </div>
+        <p class="font-preview">天地玄黃，宇宙洪荒。今天想讀點什麼？</p>
+        <p class="menu-meta font-license">
+          正文可改用粉圓或源樣明體。介面選單仍用系統字。第一次選用會下載字型，之後快取在這台裝置。粉圓約 5 MB，源樣約 16 MB。
+          <a href="https://github.com/justfont/open-huninn-font" target="_blank" rel="noopener noreferrer">jf open 粉圓</a>
+          由 justfont 以 SIL Open Font License 1.1 釋出。保留名稱：open huninn、huninn。漢字部分源自 Kosugi Maru（Apache-2.0）。
+          <a href="https://github.com/ButTaiwan/genyo-font" target="_blank" rel="noopener noreferrer">源樣明體</a>
+          由 ButTaiwan 基於思源宋體改作，同樣以 SIL OFL 1.1 釋出。
+          兩套都可免費使用、研究、改作、嵌入與散布（含商業使用）。不可把字型檔當成商品賣。改作後仍須用同一授權，也不可用保留名稱當改作的主名稱。用這些字寫出來的文章不受 OFL 限制。授權全文見
+          <a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">openfontlicense.org</a>。
+        </p>
         <p class="menu-meta">書籍和筆記只存在這台裝置。清掉網站資料後無法恢復，請先備份。</p>
       </div>
     </dialog>

@@ -59,6 +59,7 @@ img { display: block; max-width: 100%; }
   --gap: 13px;
   --pad: 24px;
   --font: 17px;
+  --read-font: -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --danger: #fa2d52;
 }
 html.night, .app.night {
@@ -119,10 +120,15 @@ html.night, .app.night {
   color: var(--ink);
 }
 .brand .logo {
-  font: italic 700 28px Georgia, "Iowan Old Style", serif;
-  letter-spacing: -0.04em;
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
 }
-.night .logo { filter: invert(1); }
+.me svg, .avatar svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
 .sidebar nav {
   flex-direction: column;
   align-items: center;
@@ -374,6 +380,7 @@ main {
 }
 .post header .icon svg { width: 18px; }
 .prose {
+  font-family: var(--read-font);
   font-size: calc(var(--font) - 1px);
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -483,6 +490,21 @@ main {
 }
 .bookline:hover strong { text-decoration: underline; }
 .bookline .cover { width: 46px; }
+.read-bar {
+  display: block;
+  height: 3px;
+  width: min(100%, 180px);
+  margin-top: 4px;
+  background: var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.read-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-radius: inherit;
+}
 
 .shelf { padding: 0 24px; }
 .shelf > div {
@@ -592,7 +614,10 @@ dialog p {
   border-radius: 9px;
   padding: 3px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
+.setting.faces > div { max-width: 100%; }
 .setting button {
   border-radius: 7px;
   height: 32px;
@@ -656,12 +681,38 @@ textarea {
   display: block;
   width: 100%;
 }
+.note-card p {
+  font-family: var(--read-font);
+  margin: 0 0 6px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
 .note-card time { color: var(--muted); font-size: 12px; }
+#note-text { font-family: var(--read-font); }
+dialog .font-preview {
+  font-family: var(--read-font);
+  font-size: var(--font);
+  line-height: 1.7;
+  margin: 4px 0 0;
+  padding: 14px 8px 2px;
+  color: var(--ink);
+  white-space: normal;
+}
 .menu-meta {
   color: var(--muted);
   font-size: 13px;
   padding: 8px 8px 18px;
   line-height: 1.5;
+}
+.menu-meta a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.font-license {
+  padding-top: 12px;
+  padding-bottom: 4px;
+  white-space: normal;
 }
 
 @media (max-width: 900px) {

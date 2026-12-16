@@ -3,6 +3,7 @@ import { parseBook, fileHash } from "./parse.js";
 import { generateCover, authorKey, assignAuthorAvatar, avatarPairKey, drawBotAvatar } from "./cover.js";
 import { shareOrDownload, toFile, readBackupFile } from "./backup.js";
 import { GUIDE_ID, guidePayload } from "./guide.js";
+import { FACES, applyFace, ensureFace } from "./fonts.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -39,8 +40,11 @@ const state = {
   saves: new Set(),
   follows: new Set(),
   progress: {},
-  settings: { fontSize: 17 },
+  readMax: {},
+  mixShown: {},
+  settings: { fontSize: 17, fontFamily: "system" },
   seqBookId: null,
+  seqForce: false,
   feed: [],
   shown: 12,
   search: "",
@@ -69,8 +73,13 @@ async function loadMeta() {
   state.saves = new Set(await db.metaGet("saves", []));
   state.follows = new Set(await db.metaGet("follows", []));
   state.progress = await db.metaGet("progress", {});
-  state.settings = { fontSize: 17, ...(await db.metaGet("settings", {})) };
+  state.readMax = await db.metaGet("readMax", {});
+  state.mixShown = await db.metaGet("mixShown", {});
+  state.settings = { fontSize: 17, fontFamily: "system", ...(await db.metaGet("settings", {})) };
+  if (!FACES[state.settings.fontFamily]) state.settings.fontFamily = "system";
   document.documentElement.style.setProperty("--font", `${state.settings.fontSize}px`);
+  applyFace(state.settings.fontFamily);
+  ensureFace(state.settings.fontFamily);
   await ensureAuthorAvatars();
 }
 
@@ -104,29 +113,70 @@ async function seedGuide() {
     await db.metaSet("follows", [...follows]);
     return;
   }
-  if (existing.title !== book.title || existing.author !== book.author) {
-    book.cover = generateCover(book.title, book.author);
-    await db.putBook({
-      ...existing,
-      title: book.title,
-      author: book.author,
-      cover: book.cover,
-      postCount: posts.length,
-    });
-    await db.putPosts(posts);
+  const retitle = existing.title !== book.title || existing.author !== book.author;
+  await db.putBook({
+    ...existing,
+    title: book.title,
+    author: book.author,
+    cover: retitle ? generateCover(book.title, book.author) : existing.cover,
+    postCount: posts.length,
+  });
+  await db.putPosts(posts);
+}
+
+const MIX_DONE_CAP = 2;
+const MIX_DONE_WINDOW_MS = Math.round(1.5 * 30.4375 * 24 * 60 * 60 * 1000);
+
+function bookById(id) {
+  return state.books.find((b) => b.id === id);
+}
+
+function bookFinished(book) {
+  return Boolean(book && shelfRead(book).pct >= 100);
+}
+
+function unfinishedBooks() {
+  return state.books.filter((b) => !bookFinished(b));
+}
+
+function pruneMixShown(bookId, now = Date.now()) {
+  const stamps = (state.mixShown[bookId] || []).filter((t) => now - t < MIX_DONE_WINDOW_MS);
+  state.mixShown[bookId] = stamps;
+  return stamps;
+}
+
+function mixDoneQuota(bookId) {
+  return Math.max(0, MIX_DONE_CAP - pruneMixShown(bookId).length);
+}
+
+function recordMixShown(posts) {
+  const now = Date.now();
+  let dirty = false;
+  for (const post of posts) {
+    if (!bookFinished(bookById(post.bookId))) continue;
+    pruneMixShown(post.bookId, now).push(now);
+    dirty = true;
   }
+  if (dirty) db.metaSet("mixShown", state.mixShown);
 }
 
 async function pickMix(limit = 40) {
-  const books = state.tab === "follow"
-    ? state.books.filter((b) => state.follows.has(b.id))
-    : state.books;
+  const follow = state.tab === "follow";
+  const books = state.books.filter((b) => {
+    if (follow && !state.follows.has(b.id)) return false;
+    if (follow && bookFinished(b)) return false;
+    return true;
+  });
   if (!books.length) return [];
   const ids = [];
   for (const book of books) {
     const count = book.postCount || 0;
     if (!count) continue;
-    const n = Math.min(8, count);
+    let n = Math.min(8, count);
+    if (!follow && bookFinished(book)) {
+      n = Math.min(n, mixDoneQuota(book.id));
+      if (!n) continue;
+    }
     const step = Math.max(1, Math.floor(count / n));
     const offset = Math.floor(Math.random() * step);
     for (let i = 0; i < n; i++) {
@@ -138,12 +188,21 @@ async function pickMix(limit = 40) {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  return db.getPostsByIds(ids.slice(0, limit));
+  const posts = await db.getPostsByIds(ids.slice(0, limit));
+  if (!follow) recordMixShown(posts);
+  return posts;
 }
 
 async function pickSequential() {
-  const bookId = state.seqBookId || state.books[0]?.id;
-  if (!bookId) return [];
+  const open = unfinishedBooks();
+  let bookId = state.seqBookId;
+  if (!(state.seqForce && bookId)) {
+    if (!bookId || bookFinished(bookById(bookId))) bookId = open[0]?.id || null;
+  }
+  if (!bookId) {
+    state.seqBookId = null;
+    return [];
+  }
   state.seqBookId = bookId;
   const from = Number(state.progress[bookId] || 0);
   return db.postsAfter(bookId, from, 24);
@@ -164,6 +223,63 @@ async function rebuildFeed({ reset = true } = {}) {
 
 function bookMap() {
   return new Map(state.books.map((b) => [b.id, b]));
+}
+
+function shelfRead(book) {
+  const total = Number(book.postCount) || 0;
+  if (!total || state.readMax[book.id] == null) return { started: false, pct: 0, label: "" };
+  const pct = Math.min(100, Math.floor(((Number(state.readMax[book.id]) + 1) / total) * 100));
+  const done = pct >= 100;
+  return { started: true, pct: done ? 100 : pct, label: done ? "已讀完" : `已讀 ${pct}%` };
+}
+
+let readPersistTimer = 0;
+
+function queueReadPersist() {
+  clearTimeout(readPersistTimer);
+  readPersistTimer = setTimeout(() => {
+    db.metaSet("readMax", state.readMax);
+    db.metaSet("progress", state.progress);
+  }, 280);
+}
+
+function markRead(bookId, seq, { resume = false } = {}) {
+  seq = Number(seq);
+  if (!bookId || !Number.isFinite(seq) || seq < 0) return;
+  let dirty = false;
+  const prevMax = state.readMax[bookId];
+  if (prevMax == null || seq > Number(prevMax)) {
+    state.readMax[bookId] = seq;
+    dirty = true;
+  }
+  if (resume && Number(state.progress[bookId] || 0) !== seq) {
+    state.progress[bookId] = seq;
+    dirty = true;
+  }
+  if (dirty) queueReadPersist();
+}
+
+async function markEngaged(postId) {
+  if (!postId) return;
+  const post = state.feed.find((p) => p.id === postId) || await db.getPost(postId);
+  if (post) markRead(post.bookId, post.seq);
+}
+
+const readIo = new IntersectionObserver((entries) => {
+  if (state.view !== "home" || state.tab !== "seq") return;
+  const vh = window.innerHeight || 1;
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    if (entry.boundingClientRect.top > vh * 0.72) continue;
+    const el = entry.target;
+    markRead(el.dataset.book, Number(el.dataset.seq), { resume: true });
+  }
+}, { threshold: [0.12, 0.35, 0.55] });
+
+function watchSeqPosts() {
+  readIo.disconnect();
+  if (state.view !== "home" || state.tab !== "seq") return;
+  $$("#feed article.post").forEach((el) => readIo.observe(el));
 }
 
 function renderChrome() {
@@ -233,20 +349,30 @@ function renderFeed() {
   const books = bookMap();
   const slice = state.feed.slice(0, state.shown);
   if (!slice.length) {
+    const followed = state.books.filter((b) => state.follows.has(b.id));
     const empty = {
-      follow: "還沒關注任何書。點封面旁的 ＋ 關注，或先匯入一本。",
+      follow: followed.length && followed.every(bookFinished)
+        ? "關注的書都已讀完。為你推薦在一個半月內最多再抽出兩段。"
+        : "還沒關注任何書。點封面旁的 ＋ 關注，或先匯入一本。",
+      seq: "沒有進行中的書。讀完的不會出現在順序閱讀。",
       likes: "還沒有喜歡的段落。",
       saves: "還沒收藏段落。",
       home: "書庫是空的。點 ＋，從「檔案」選 iCloud 雲碟裡的 EPUB / PDF / TXT。",
     };
-    const key = state.view === "likes" ? "likes" : state.view === "saves" ? "saves" : state.tab === "follow" ? "follow" : "home";
+    const key = state.view === "likes" ? "likes"
+      : state.view === "saves" ? "saves"
+      : state.tab === "follow" ? "follow"
+      : state.tab === "seq" ? "seq"
+      : "home";
     root.innerHTML = `<div class="empty">${esc(empty[key])}</div>`;
     $("#sent").hidden = true;
+    watchSeqPosts();
     return;
   }
   root.innerHTML = slice.map((p) => card(p, books)).join("");
   $("#sent").hidden = slice.length >= state.feed.length && state.tab !== "seq";
   $("#sent").textContent = $("#sent").hidden ? "" : "";
+  watchSeqPosts();
 }
 
 function renderShelf() {
@@ -256,16 +382,22 @@ function renderShelf() {
     $("#sent").hidden = true;
     return;
   }
-  root.innerHTML = `<div class="shelf">${state.books.map((b) => `
+  root.innerHTML = `<div class="shelf">${state.books.map((b) => {
+    const read = shelfRead(b);
+    const bits = [b.author, read.started ? read.label : `${b.postCount || 0} 段`];
+    if (state.follows.has(b.id)) bits.push("已關注");
+    return `
     <div>
-      <button class="bookline" data-book="${esc(b.id)}">
+      <button class="bookline" data-book="${esc(b.id)}" aria-label="${esc(b.title)}，${esc(read.started ? read.label : "未讀")}">
         <img class="cover" src="${esc(b.cover)}" alt="">
         <span>
           <strong>${esc(b.title)}</strong>
-          <small>${esc(b.author)} · ${b.postCount || 0} 段${state.follows.has(b.id) ? " · 已關注" : ""}</small>
+          <small>${esc(bits.join(" · "))}</small>
+          ${read.started ? `<span class="read-bar" aria-hidden="true"><span style="width:${read.pct}%"></span></span>` : ""}
         </span>
       </button>
-    </div>`).join("")}</div>`;
+    </div>`;
+  }).join("")}</div>`;
   $("#sent").hidden = true;
 }
 
@@ -321,7 +453,7 @@ function openSheet(id) {
     syncSearchSubmit();
     queueMicrotask(() => input?.focus());
   }
-  if (id === "#sheet-settings") syncFontPills();
+  if (id === "#sheet-settings") syncSettingPills();
 }
 
 function syncSearchSubmit() {
@@ -330,9 +462,13 @@ function syncSearchSubmit() {
   if (btn) btn.disabled = !input?.value.trim();
 }
 
-function syncFontPills() {
+function syncSettingPills() {
   $$("[data-act=font-set]").forEach((btn) => {
     btn.classList.toggle("select", Number(btn.dataset.size) === state.settings.fontSize);
+  });
+  const face = state.settings.fontFamily || "system";
+  $$("[data-act=face-set]").forEach((btn) => {
+    btn.classList.toggle("select", btn.dataset.face === face);
   });
 }
 
@@ -342,17 +478,21 @@ function closeSheet(id) {
 }
 
 async function onLike(postId) {
-  if (state.likes.has(postId)) state.likes.delete(postId);
-  else state.likes.add(postId);
+  const adding = !state.likes.has(postId);
+  if (adding) state.likes.add(postId);
+  else state.likes.delete(postId);
   await db.metaSet("likes", [...state.likes]);
+  if (adding) await markEngaged(postId);
   if (state.view === "likes") return showView("likes");
   renderFeed();
 }
 
 async function onSave(postId) {
-  if (state.saves.has(postId)) state.saves.delete(postId);
-  else state.saves.add(postId);
+  const adding = !state.saves.has(postId);
+  if (adding) state.saves.add(postId);
+  else state.saves.delete(postId);
   await db.metaSet("saves", [...state.saves]);
+  if (adding) await markEngaged(postId);
   if (state.view === "saves") return showView("saves");
   renderFeed();
 }
@@ -367,6 +507,7 @@ async function onFollow(bookId) {
 async function jumpSeq(bookId, seq = 0) {
   state.view = "home";
   state.tab = "seq";
+  state.seqForce = true;
   state.seqBookId = bookId;
   state.progress[bookId] = seq;
   await db.metaSet("progress", state.progress);
@@ -521,7 +662,12 @@ function bind() {
     const tab = ev.target.closest("[data-tab]");
     if (tab) {
       state.tab = tab.dataset.tab;
-      if (state.tab === "seq" && !state.seqBookId) state.seqBookId = state.books[0]?.id || null;
+      if (state.tab === "seq") {
+        state.seqForce = false;
+        if (!state.seqBookId || bookFinished(bookById(state.seqBookId))) {
+          state.seqBookId = unfinishedBooks()[0]?.id || null;
+        }
+      }
       await rebuildFeed();
       return;
     }
@@ -573,6 +719,12 @@ function bind() {
       const go = confirm("刪除這本書？本機書庫會拿掉它，iCloud 裡的原檔不會動。");
       if (go) {
         await db.deleteBook(bookId);
+        delete state.readMax[bookId];
+        delete state.progress[bookId];
+        delete state.mixShown[bookId];
+        await db.metaSet("readMax", state.readMax);
+        await db.metaSet("progress", state.progress);
+        await db.metaSet("mixShown", state.mixShown);
         await loadMeta();
         if (state.seqBookId === bookId) state.seqBookId = state.books[0]?.id || null;
         await showView(state.view);
@@ -593,6 +745,7 @@ function bind() {
       closeSheet("#sheet-progress");
     }
     if (name === "font-set") return setFont(Number(act.dataset.size));
+    if (name === "face-set") return setFace(act.dataset.face);
   });
 
   $("#file-input").addEventListener("change", (ev) => {
@@ -625,6 +778,12 @@ function bind() {
     });
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    clearTimeout(readPersistTimer);
+    db.metaSet("readMax", state.readMax);
+    db.metaSet("progress", state.progress);
+  });
 
   const sent = $("#sent");
   const io = new IntersectionObserver(async (entries) => {
@@ -635,10 +794,12 @@ function bind() {
       const more = await db.postsAfter(state.seqBookId, last.seq + 1, 20);
       if (more.length) {
         state.feed = state.feed.concat(more);
-        state.progress[state.seqBookId] = more[more.length - 1].seq;
-        db.metaSet("progress", state.progress);
         state.shown = state.feed.length;
         renderFeed();
+        return;
+      }
+      if (!state.seqForce && bookFinished(bookById(state.seqBookId))) {
+        await rebuildFeed();
         return;
       }
     }
@@ -654,7 +815,14 @@ async function setFont(px) {
   state.settings.fontSize = Math.min(21, Math.max(15, px));
   await db.metaSet("settings", state.settings);
   document.documentElement.style.setProperty("--font", `${state.settings.fontSize}px`);
-  syncFontPills();
+  syncSettingPills();
+}
+
+async function setFace(id) {
+  state.settings.fontFamily = FACES[id] ? id : "system";
+  await db.metaSet("settings", state.settings);
+  syncSettingPills();
+  await ensureFace(state.settings.fontFamily, { notify: toast });
 }
 
 async function boot() {

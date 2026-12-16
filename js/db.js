@@ -199,6 +199,8 @@ export async function dump() {
   const saves = await metaGet("saves", []);
   const follows = await metaGet("follows", []);
   const progress = await metaGet("progress", {});
+  const readMax = await metaGet("readMax", {});
+  const mixShown = await metaGet("mixShown", {});
   const settings = await metaGet("settings", {});
   const authorAvatars = await metaGet("authorAvatars", {});
   const s = await store("posts");
@@ -214,6 +216,8 @@ export async function dump() {
     saves,
     follows,
     progress,
+    readMax,
+    mixShown,
     settings,
     authorAvatars,
   };
@@ -250,6 +254,21 @@ export async function loadDump(data, { replace = false } = {}) {
   progressReq.onsuccess = () => {
     const progress = replace ? {} : progressReq.result || {};
     meta.put({ ...progress, ...(data.progress || {}) }, "progress");
+  };
+  const readMaxReq = meta.get("readMax");
+  readMaxReq.onsuccess = () => {
+    const readMax = replace ? {} : readMaxReq.result || {};
+    meta.put({ ...readMax, ...(data.readMax || {}) }, "readMax");
+  };
+  const mixShownReq = meta.get("mixShown");
+  mixShownReq.onsuccess = () => {
+    const current = replace ? {} : mixShownReq.result || {};
+    const incoming = data.mixShown || {};
+    const out = { ...current };
+    for (const [id, stamps] of Object.entries(incoming)) {
+      out[id] = [...new Set([...(out[id] || []), ...(stamps || [])])].sort((a, b) => a - b);
+    }
+    meta.put(out, "mixShown");
   };
   const settingsReq = meta.get("settings");
   settingsReq.onsuccess = () => {
