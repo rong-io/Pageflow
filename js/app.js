@@ -1,5 +1,5 @@
 import * as db from "./db.js";
-import { parseBook, fileHash } from "./parse.js";
+import { parseBook, fileHash, isMarkupNoise } from "./parse.js";
 import { generateCover, authorKey, assignAuthorAvatar, avatarPairKey, drawBotAvatar } from "./cover.js";
 import { shareOrDownload, toFile, readBackupFile } from "./backup.js";
 import { GUIDE_ID, guidePayload } from "./guide.js";
@@ -188,7 +188,7 @@ async function pickMix(limit = 40) {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
-  const posts = await db.getPostsByIds(ids.slice(0, limit));
+  const posts = readablePosts(await db.getPostsByIds(ids.slice(0, limit)));
   if (!follow) recordMixShown(posts);
   return posts;
 }
@@ -205,12 +205,12 @@ async function pickSequential() {
   }
   state.seqBookId = bookId;
   const from = Number(state.progress[bookId] || 0);
-  return db.postsAfter(bookId, from, 24);
+  return readablePosts(await db.postsAfter(bookId, from, 24));
 }
 
 async function rebuildFeed({ reset = true } = {}) {
   if (state.search.trim() && state.view === "home") {
-    state.feed = await db.searchPosts(state.search, 50);
+    state.feed = readablePosts(await db.searchPosts(state.search, 50));
   } else if (state.tab === "seq") {
     state.feed = await pickSequential();
   } else {
@@ -308,9 +308,13 @@ function renderChrome() {
   }
 }
 
+function readablePosts(posts) {
+  return (posts || []).filter((p) => p && !isMarkupNoise(p.text));
+}
+
 function card(post, books) {
   const book = books.get(post.bookId);
-  if (!book) return "";
+  if (!book || isMarkupNoise(post.text)) return "";
   const liked = state.likes.has(post.id);
   const saved = state.saves.has(post.id);
   return `<article class="post linked" data-post="${esc(post.id)}" data-book="${esc(book.id)}" data-seq="${post.seq}">
@@ -429,11 +433,11 @@ async function showView(view) {
     return;
   }
   if (view === "likes") {
-    state.feed = await db.getPostsByIds([...state.likes]);
+    state.feed = readablePosts(await db.getPostsByIds([...state.likes]));
     state.shown = Math.max(state.feed.length, 12);
     renderFeed();
   } else if (view === "saves") {
-    state.feed = await db.getPostsByIds([...state.saves]);
+    state.feed = readablePosts(await db.getPostsByIds([...state.saves]));
     state.shown = Math.max(state.feed.length, 12);
     renderFeed();
   } else if (view === "shelf") {
@@ -791,7 +795,7 @@ function bind() {
     if (state.view !== "home") return;
     if (state.tab === "seq" && state.seqBookId && state.feed.length) {
       const last = state.feed[state.feed.length - 1];
-      const more = await db.postsAfter(state.seqBookId, last.seq + 1, 20);
+      const more = readablePosts(await db.postsAfter(state.seqBookId, last.seq + 1, 20));
       if (more.length) {
         state.feed = state.feed.concat(more);
         state.shown = state.feed.length;

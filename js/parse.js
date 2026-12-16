@@ -62,26 +62,110 @@ function isBoilerplate(text) {
   return /^(isbn|copyright|all rights reserved|本作品|版權所有|版权所有|掃校|扫描版)/i.test(text) && text.length < 80;
 }
 
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+]);
+const DROP_TAGS = ["script", "style", "nav", "header", "svg", "noscript", "iframe", "head", "link", "meta"];
+const BLOCK_TAGS = ["p", "h1", "h2", "h3", "h4", "blockquote", "li", "div", "section", "article"];
+
+function localTag(el) {
+  return (el.localName || el.tagName || "").toLowerCase();
+}
+
+function tagsIn(root, names) {
+  if (!root) return [];
+  const want = new Set(names.map((n) => n.toLowerCase()));
+  const out = [];
+  const walk = (node) => {
+    if (node.nodeType === 1 && want.has(localTag(node))) out.push(node);
+    const kids = node.children;
+    if (!kids) return;
+    for (let i = 0; i < kids.length; i++) walk(kids[i]);
+  };
+  walk(root);
+  return out;
+}
+
+function xmlFailed(doc) {
+  return !doc || doc.getElementsByTagName("parsererror").length > 0;
+}
+
+function expandSelfClosing(raw) {
+  return raw.replace(/<([A-Za-z][\w:.-]*)(\s[^<>]*?)?\s*\/>/g, (m, name, attrs = "") => {
+    const local = name.includes(":") ? name.slice(name.lastIndexOf(":") + 1) : name;
+    if (VOID_TAGS.has(local.toLowerCase())) return m;
+    return `<${name}${attrs}></${name}>`;
+  });
+}
+
+function stripEpubChrome(raw) {
+  return raw
+    .replace(/<!--\s*kobo-style\s*-->/gi, "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<script\b[^>]*\/>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<style\b[^>]*\/>/gi, "");
+}
+
+export function isMarkupNoise(text) {
+  const t = String(text || "").trim();
+  if (!t) return true;
+  if (/<!--\s*kobo-style/i.test(t)) return true;
+  if (/<script\b/i.test(t) || /<\/?style\b/i.test(t)) return true;
+  if (/\bkoboSpanStyle\b/i.test(t) || /\.koboSpan\b/.test(t)) return true;
+  if (/kobo\.js\b/i.test(t) && /<[^>]+>/.test(t)) return true;
+  if (/\bxmlns\s*=\s*["']http:\/\/www\.w3\.org\/1999\/xhtml/i.test(t)) return true;
+  if (/-webkit-text-combine\s*:/i.test(t)) return true;
+  if (/type\s*=\s*["']text\/(css|javascript)/i.test(t) && /<[^>]+>/.test(t)) return true;
+  return false;
+}
+
+function cleanParagraphText(text) {
+  const t = String(text || "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<\/?(?:script|style|head|link|meta|html|body)[^>]*>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return isMarkupNoise(t) ? "" : t;
+}
+
 function splitParagraphs(raw) {
   return raw
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)
     .map((s) => s.replace(/[ \t]+\n/g, "\n").replace(/\n+/g, " ").replace(/\s+/g, " ").trim())
+    .map(cleanParagraphText)
     .filter((s) => s.length >= 12 && !isBoilerplate(s));
 }
 
+function parseChapterDoc(raw) {
+  const prepared = stripEpubChrome(expandSelfClosing(raw));
+  const xhtml = xml(prepared);
+  if (!xmlFailed(xhtml)) return xhtml;
+  return html(prepared);
+}
+
+function containsTag(el, names) {
+  for (const name of names) {
+    if (el.getElementsByTagName(name).length) return true;
+  }
+  return false;
+}
+
 function htmlToParagraphs(doc) {
-  doc.querySelectorAll("script,style,nav,header,svg").forEach((n) => n.remove());
-  const blocks = [...doc.querySelectorAll("p,h1,h2,h3,h4,blockquote,li,div")];
+  for (const el of tagsIn(doc, DROP_TAGS)) el.remove();
+  const root = tagsIn(doc, ["body"])[0] || doc.documentElement;
+  if (!root) return [];
   const paras = [];
   let chapter = "";
   const seen = new Set();
+  const blocks = tagsIn(root, BLOCK_TAGS);
   if (blocks.length) {
     for (const el of blocks) {
-      if (el.querySelector("p,h1,h2,h3,h4,li")) continue;
-      const t = textOf(el);
+      if (containsTag(el, BLOCK_TAGS)) continue;
+      const t = cleanParagraphText(textOf(el));
       if (!t || t.length < 2) continue;
-      if (/^H[1-4]$/.test(el.tagName) && t.length < 80) {
+      if (/^h[1-4]$/.test(localTag(el)) && t.length < 80) {
         chapter = t;
         continue;
       }
@@ -91,7 +175,7 @@ function htmlToParagraphs(doc) {
     }
   }
   if (!paras.length) {
-    for (const t of splitParagraphs(doc.body?.innerText || doc.documentElement?.textContent || "")) {
+    for (const t of splitParagraphs(root.textContent || "")) {
       if (seen.has(t)) continue;
       seen.add(t);
       paras.push({ chapter, text: t });
@@ -100,9 +184,26 @@ function htmlToParagraphs(doc) {
   return paras;
 }
 
+function paragraphsFromXhtml(raw) {
+  return htmlToParagraphs(parseChapterDoc(raw));
+}
+
 function chapterFromName(name) {
   const m = name.match(/(第[零〇一二三四五六七八九十百千0-9]+[部卷篇章回節节]|chapter\s+\d+)/i);
   return m ? m[0] : "";
+}
+
+function isSpineHtml(item) {
+  const media = (item.getAttribute("media-type") || "").toLowerCase();
+  const href = item.getAttribute("href") || "";
+  if (/\bnav\b/.test(item.getAttribute("properties") || "")) return false;
+  if (/^(image|audio|video|font)\//.test(media)) return false;
+  if (media && !/html|xml|xhtml|dtbook/.test(media) && /css|javascript|ecmascript|json|dtbncx|svg|woff|opentype|truetype|smil|octet-stream/.test(media)) {
+    return false;
+  }
+  if (/\.(css|js|svg|ncx|ttf|otf|woff2?|png|jpe?g|gif|webp|mp3|smil)$/i.test(href)) return false;
+  if (/kobo\.js$/i.test(href)) return false;
+  return true;
 }
 
 async function parseEpub(file, onProgress) {
@@ -135,8 +236,7 @@ async function parseEpub(file, onProgress) {
   const spine = [...opf.querySelectorAll("itemref")]
     .map((ref) => items.get(ref.getAttribute("idref")))
     .filter(Boolean)
-    .filter((item) => !/\bnav\b/.test(item.getAttribute("properties") || ""))
-    .filter((item) => !/^(image|audio|video)\//.test(item.getAttribute("media-type") || ""));
+    .filter(isSpineHtml);
 
   const coverId =
     opf.querySelector("meta[name='cover']")?.getAttribute("content") ||
@@ -160,9 +260,8 @@ async function parseEpub(file, onProgress) {
     const entry = zip.file(href) || zip.file(decodeURIComponent(href));
     if (!entry) continue;
     const xhtml = await entry.async("string");
-    const doc = html(xhtml);
     const fallbackChapter = chapterFromName(href);
-    for (const p of htmlToParagraphs(doc)) {
+    for (const p of paragraphsFromXhtml(xhtml)) {
       paras.push({
         chapter: p.chapter || fallbackChapter || "正文",
         text: p.text,
