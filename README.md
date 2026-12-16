@@ -1,5 +1,20 @@
 # Pageflow
+
 把 EPUB、PDF、TXT 拆成一段一段，做成可滑動的閱讀串。書與進度存在你的瀏覽器。備份可存進 iPhone「檔案」裡的 iCloud。
+
+公開的 Cloudflare 網址可以當試用頁。每人匯入的書只存在自己的瀏覽器，看不到別人的書庫。
+
+![為你推薦資訊流](docs/screenshots/feed.png)
+
+「為你推薦」從各書抽出段落穿插。「已關注」只顯示你按過關注、還沒讀完的書。「順序閱讀」從上次停下的地方接著。
+
+![我的書架](docs/screenshots/shelf.png)
+
+「我的書架」會顯示已讀百分比。讀完的書不會出現在順序閱讀和已關注。為你推薦在一個半月內最多再抽出兩段。
+
+![閱讀設定](docs/screenshots/settings.png)
+
+選單「閱讀設定」可改字號和正文的字型：系統、粉圓、源樣。介面選單仍用系統字。
 
 ## Use
 ### 本機執行
@@ -24,7 +39,7 @@ python3 -m http.server 8766
 
 PWA 不能在背景自動寫入 iCloud。Pageflow 拆成兩層：
 
-**書檔**放在 iCloud。匯入時從「檔案」選那些 EPUB / PDF / TXT。原檔仍在iCloud。
+**書檔**放在 iCloud。匯入時從「檔案」選那些 EPUB / PDF / TXT。原檔仍在 iCloud。
 
 **進度、喜歡、筆記、正文副本**存在本機 IndexedDB。要換機或怕被清掉時，用選單「備份到 iCloud」。
 
@@ -38,10 +53,11 @@ PWA 不能在背景自動寫入 iCloud。Pageflow 拆成兩層：
 在 Mac 上下載的備份檔，丟進同一層 iCloud 雲碟即可。
 
 ## License
+
 MIT. See [LICENSE](LICENSE).
-jf open 粉圓（Huninn）
 
 ### Fonts
+
 #### jf open 粉圓（Huninn）
 
 來源：[justfont/open-huninn-font](https://github.com/justfont/open-huninn-font)
