@@ -1,4 +1,4 @@
-const CACHE = "pageflow-v5";
+const CACHE = "pageflow-v6";
 const PRECACHE = [
   "/",
   "/index.html",
