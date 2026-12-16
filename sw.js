@@ -1,4 +1,4 @@
-const CACHE = "page-stream-v2";
+const CACHE = "page-stream-v6";
 const PRECACHE = [
   "/",
   "/index.html",

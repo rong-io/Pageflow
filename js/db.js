@@ -200,6 +200,7 @@ export async function dump() {
   const follows = await metaGet("follows", []);
   const progress = await metaGet("progress", {});
   const settings = await metaGet("settings", {});
+  const authorAvatars = await metaGet("authorAvatars", {});
   const s = await store("posts");
   const posts = await reqToPromise(s.getAll());
   return {
@@ -214,6 +215,7 @@ export async function dump() {
     follows,
     progress,
     settings,
+    authorAvatars,
   };
 }
 
@@ -253,6 +255,11 @@ export async function loadDump(data, { replace = false } = {}) {
   settingsReq.onsuccess = () => {
     const settings = replace ? {} : settingsReq.result || {};
     meta.put({ ...settings, ...(data.settings || {}) }, "settings");
+  };
+  const avatarsReq = meta.get("authorAvatars");
+  avatarsReq.onsuccess = () => {
+    const current = replace ? {} : avatarsReq.result || {};
+    meta.put({ ...current, ...(data.authorAvatars || {}) }, "authorAvatars");
   };
   return txDone(tx);
 }
